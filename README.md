@@ -13,6 +13,8 @@ npm run aab                # = cap-release-apk build --aab (AAB em cap-apk-outpu
 
 Funciona em qualquer projeto Capacitor com `android/` no Windows, macOS e Linux.
 
+Também suporta projetos **Godot**: cria o keystore e configura o preset de exportação (ver [Projetos Godot](#4-projetos-godot)).
+
 ## O que faz
 
 Automatiza o fluxo manual de assinatura:
@@ -54,7 +56,9 @@ npx apk init
 npx cap-apk init
 ```
 
-Perguntas (pula se já passado via CLI):
+Primeiro, o `init` pergunta o **tipo de projeto**: Capacitor (Android) ou Godot (Android). Para Godot, veja a seção 4. Com `--yes`, o tipo é detectado pela presença de `project.godot`.
+
+Perguntas do Capacitor (pula se já passado via CLI):
 
 | Campo | Default | Observação |
 |---|---|---|
@@ -148,6 +152,28 @@ Verifica e reporta (exit `0` ok, `1` com problemas):
 - `keystore.properties` existe e aponta para keystore válido (tolerância `.jks`/`.keystore`)
 - `build.gradle` contém `signingConfigs` + `keystoreProperties`
 
+### 4. Projetos Godot
+
+Escolha **Godot (Android)** na primeira pergunta do `init` (ou use `--yes` dentro de um projeto com `project.godot`). Rode o comando na pasta do projeto Godot ou em uma subpasta. O `init`:
+
+- Cria o keystore em `android-keystore/release.jks` (padrão) ou valida um keystore existente
+- Grava `keystore/release`, `keystore/release_user` e `keystore/release_password` no preset Android de `export_presets.cfg`. Se não houver preset Android, mostra as instruções para preencher no editor
+- Adiciona `*.jks` e `*.keystore` ao `.gitignore` da raiz
+
+A exportação não é feita pelo CLI. Exporte pelo Godot:
+
+```bash
+godot --headless --export-release "Android" build/app-release.apk
+```
+
+Sem perguntas (ex.: CI):
+
+```bash
+npx cap-release-apk init --yes --storePassword "$CAP_APK_STORE_PASSWORD"
+```
+
+Para Godot, o `init` não adiciona scripts `apk`/`aab` ao `package.json` e não há comando `build` para Godot.
+
 ## CI
 
 Mantenha `*.jks` fora do Git. Use Secrets e restaure em CI:
@@ -179,13 +205,15 @@ Mantenha `*.jks` fora do Git. Use Secrets e restaure em CI:
 - Em CI, injete senhas via `CAP_APK_STORE_PASSWORD` / `CAP_APK_KEY_PASSWORD` (Secrets).
 - Faça backup seguro do `.jks` — perdê-lo impede atualizar o app na Play Store com a mesma assinatura.
 - O patch do Gradle lê senhas só se `keystore.properties` existir; fora isso, o `signingConfig` fica vazio.
+- Em projetos Godot, `export_presets.cfg` guarda as senhas em texto puro. Revise antes de versionar.
 
 ## Limitações
 
 - Gera **APK** (`assembleRelease` / `assembleDebug`) e **AAB** (`bundleRelease` / `bundleDebug` com `--aab`/`--bundle`).
 - Suporta apenas **Groovy DSL** (`android/app/build.gradle`). Não há suporte a Kotlin DSL (`build.gradle.kts`).
 - `RSA 2048` fixo no `keytool`; `validity` e `dname` são configuráveis.
-- Requer `android/` já existente (`npx cap add android`).
+- Requer `android/` já existente (`npx cap add android`) — apenas para Capacitor.
+- Projetos **Godot**: o CLI cria o keystore e configura o preset de exportação, mas não exporta. Use `godot --headless --export-release`.
 
 ## Para LLMs e agentes
 
