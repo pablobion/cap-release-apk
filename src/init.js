@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import * as p from '@clack/prompts';
 import { findProjectRoot, fileExists, ensureGitignore, getPackageJson, resolveKeystorePath, getStoreFileForProperties, findKeystoreFile, findAndroidSdk } from './utils.js';
 import { patchGradle } from './patch-gradle.js';
+import { initGodot, findGodotRoot } from './godot-init.js';
 
 function isCancel(value) {
   return p.isCancel(value);
@@ -12,6 +13,23 @@ function isCancel(value) {
 
 export async function init(opts = {}) {
   p.intro('CapReleaseAPK init');
+
+  // Tipo de projeto: pergunta no questionário; com --yes, detecta pelo project.godot
+  const godotDetected = Boolean(findGodotRoot(process.cwd()));
+  let projectType = godotDetected ? 'godot' : 'capacitor';
+  if (!opts.yes) {
+    const choice = await p.select({
+      message: 'Tipo de projeto:',
+      initialValue: projectType,
+      options: [
+        { value: 'capacitor', label: 'Capacitor (Android)' },
+        { value: 'godot', label: 'Godot (Android)' },
+      ],
+    });
+    if (isCancel(choice)) { p.cancel('Operação cancelada.'); return; }
+    projectType = choice;
+  }
+  if (projectType === 'godot') return initGodot(opts);
 
   // Detecta raiz
   let projectRoot = findProjectRoot(process.cwd());
